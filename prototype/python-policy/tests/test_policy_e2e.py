@@ -21,7 +21,7 @@ def _load_env(path: Path) -> dict:
     return env
 
 
-ENV = _load_env(Path(__file__).resolve().parent.parent / ".env")
+ENV = _load_env(Path(__file__).resolve().parents[3] / ".env")
 CONN = dict(
     host=ENV["OMINI_DB_HOST"],
     port=int(ENV["OMINI_DB_PORT"]),

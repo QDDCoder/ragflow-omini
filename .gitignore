@@ -1,7 +1,18 @@
+# 依赖与构建产物
 node_modules/
+.next/
+out/
+next-env.d.ts
+
+# 环境变量（含密码，不提交）
 .env
 .env.*
 !.env.example
-*.log
+
+# Python 原型缓存
 __pycache__/
 .pytest_cache/
+
+# 日志与系统文件
+*.log
+.DS_Store
