@@ -1,0 +1,26 @@
+# ragflow-omini 部署编排
+# 启动：docker compose --env-file .env up -d
+name: ragflow-omini
+
+services:
+  omini-db:
+    image: postgres:16
+    container_name: omini-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${OMINI_PG_DB}
+      POSTGRES_USER: ${OMINI_PG_USER}
+      POSTGRES_PASSWORD: ${OMINI_PG_PASSWORD}
+    ports:
+      # 仅绑定本机回环地址，不对外暴露
+      - "127.0.0.1:${OMINI_PG_PORT}:5432"
+    volumes:
+      - omini_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  omini_pg_data:
