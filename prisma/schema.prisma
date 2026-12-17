@@ -1,5 +1,5 @@
-// 业务数据库（PostgreSQL）：权限、机构映射、审计、案例元数据
-// 连接串在 prisma.config.ts 中从环境变量读取，不写在这里
+// 业务数据库（PostgreSQL）：账户、机构范围、访问令牌、审计日志
+// 连接串在 prisma.config.ts 中从环境变量 OMINI_PG_URL 读取
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -7,4 +7,188 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  USER
+}
+
+enum Status {
+  ACTIVE
+  DISABLED
+}
+
+enum SyncStatus {
+  PENDING
+  SYNCED
+  FAILED
+}
+
+enum EntryStatus {
+  DRAFT
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+  WITHDRAWN
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String?
+  passwordHash String
+  role         Role     @default(USER)
+  status       Status   @default(ACTIVE)
+  mustChangePassword Boolean @default(false)
+  failedLoginCount   Int      @default(0)
+  lockedUntil        DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  orgs           UserOrganization[]
+  tokens         ApiToken[]
+  permissionTags UserPermissionTag[]
+  entries        Entry[]
+}
+
+model Organization {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  name      String
+  status    Status   @default(ACTIVE)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users   UserOrganization[]
+  entries Entry[]
+  datasets KnowledgeDataset[]
+}
+
+model UserOrganization {
+  userId String
+  orgId  String
+  user   User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  org    Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@id([userId, orgId])
+}
+
+model ApiToken {
+  id          String    @id @default(cuid())
+  userId      String
+  name        String
+  tokenHash   String    @unique
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  lastUsedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// 权限标签：细粒度属性（如敏感字段可见），不在角色上硬编码。名称与含义由部署者定义。
+model PermissionTag {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+
+  users UserPermissionTag[]
+}
+
+// 用户与权限标签的关联。撤销即删除记录，并写入审计。
+model UserPermissionTag {
+  userId     String
+  tagId      String
+  grantedById String?
+  grantedAt  DateTime @default(now())
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tag        PermissionTag @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([userId, tagId])
+}
+
+// 条目（知识库内容）。版本管理与审核流程在第三期完善；本期仅定义表结构。
+model Entry {
+  id          String      @id @default(cuid())
+  orgId       String
+  title       String
+  body        String
+  status      EntryStatus @default(DRAFT)
+  version     Int         @default(1)
+  datasetId         String?
+  ragflowDocumentId String?
+  syncedVersion     Int?
+  syncStatus        SyncStatus?
+  syncError         String?
+  createdById String
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  deletedAt   DateTime?
+
+  org       Organization  @relation(fields: [orgId], references: [id], onDelete: Restrict)
+  createdBy User          @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  versions  EntryVersion[]
+  reviews   EntryReview[]
+  dataset   KnowledgeDataset? @relation(fields: [datasetId], references: [id], onDelete: Restrict)
+
+  @@index([orgId, status])
+}
+
+// 知识库（分类）：对应 RAGFlow 中的一个数据集，归属一个机构。
+model KnowledgeDataset {
+  id                String   @id @default(cuid())
+  orgId             String
+  name              String
+  ragflowDatasetId  String   @unique
+  createdAt         DateTime @default(now())
+
+  org     Organization @relation(fields: [orgId], references: [id], onDelete: Restrict)
+  entries Entry[]
+}
+
+// 条目版本快照。每次修改或提交都会生成新版本，历史不可改写。
+model EntryVersion {
+  entryId     String
+  version     Int
+  title       String
+  body        String
+  createdById String
+  createdAt   DateTime @default(now())
+
+  entry Entry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+
+  @@id([entryId, version])
+}
+
+// 审核记录。直通审核（审核人即提交人）时 autoApproved 为 true。
+model EntryReview {
+  id           String   @id @default(cuid())
+  entryId      String
+  version      Int
+  reviewerId   String
+  decision     String
+  autoApproved Boolean  @default(false)
+  comment      String?
+  createdAt    DateTime @default(now())
+
+  entry Entry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+
+  @@index([entryId])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  action    String
+  target    String?
+  detail    Json?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([actorId])
 }
