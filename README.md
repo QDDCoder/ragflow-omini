@@ -22,12 +22,19 @@ npm run dev                   # 开发模式，默认 http://localhost:3000
 
 健康检查：`GET /api/health`
 
-## 技术栈
+## 技术选型（暂定）
 
-- Next.js 16（App Router，TypeScript）：界面、API、MCP 服务
-- PostgreSQL 16：权限、机构映射、审计、案例元数据（本机回环端口 5433）
-- RAGFlow（外部服务，通过 HTTP API 调用，不修改其源码）
-- 规划中：deepagents（Agent 编排）、Redis、RabbitMQ（按需使用）
+| 层 | 选型 | 说明 |
+|---|---|---|
+| 语言 | TypeScript | 全栈统一语言 |
+| 应用框架 | Next.js（App Router） | 页面、API、MCP 服务 |
+| UI 组件 | Ant Design | 管理后台、审核与录入表单 |
+| 样式 | Tailwind CSS | 与 Ant Design 并用时需关闭 Tailwind 的 preflight，避免样式冲突 |
+| ORM | Prisma | 管理业务数据库（PostgreSQL）的结构与迁移 |
+| Agent | LangChain 生态 + deepagents | 工具调用编排；模型为自部署的 Qwen4-35B |
+| 可视化 | Three.js | 待确认使用场景 |
+| 知识库 | RAGFlow（外部服务，API 调用） | 不修改其源码 |
+| 数据库 | PostgreSQL 16（业务库）；MySQL（源系统只读） | 源系统通过只读连接访问，不经过 Prisma |
 
 ## 当前状态
 
