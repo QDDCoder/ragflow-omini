@@ -1,0 +1,10 @@
+// 业务数据库（PostgreSQL）：权限、机构映射、审计、案例元数据
+// 连接串在 prisma.config.ts 中从环境变量读取，不写在这里
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
